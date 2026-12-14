@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>AmzPack — HD Image, Video &amp; A+ Downloader for Amazon</title>
+  <meta name="description" content="Extract full-resolution Amazon product photos, all color variations, A+ content, MP4 videos, review photos, and structured JSON/CSV specs in one click.">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: light-dark(#f8fafc, #090e1a);
+      --surface: light-dark(#ffffff, #111827);
+      --surface-2: light-dark(#f1f5f9, #1e293b);
+      --text: light-dark(#0f172a, #f8fafc);
+      --muted: light-dark(#475569, #94a3b8);
+      --border: light-dark(#e2e8f0, #273449);
+      --accent: #f59e0b;
+      --accent-dark: #d97706;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: inherit; }
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 18px;
+      text-decoration: none;
+    }
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.2);
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .nav-links a { text-decoration: none; }
+    .nav-links a:hover { color: var(--text); }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 15px;
+      text-decoration: none;
+      border: 1px solid transparent;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: var(--accent);
+      color: #0f172a;
+    }
+    .btn-primary:hover { background: var(--accent-dark); color: #ffffff; }
+    .btn-subtle {
+      background: var(--surface);
+      border-color: var(--border);
+      color: var(--text);
+    }
+    .hero {
+      padding: 72px 0 56px;
+      text-align: center;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 auto 18px;
+      max-width: 780px;
+      font-size: clamp(32px, 5vw, 52px);
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+    }
+    .hero-sub {
+      margin: 0 auto 30px;
+      max-width: 660px;
+      font-size: 18px;
+      color: var(--muted);
+    }
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+    .markets {
+      margin-top: 28px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    section {
+      padding: 56px 0;
+    }
+    .section-title {
+      text-align: center;
+      margin: 0 0 10px;
+      font-size: 28px;
+      letter-spacing: -0.01em;
+    }
+    .section-sub {
+      text-align: center;
+      margin: 0 auto 36px;
+      max-width: 600px;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 18px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+    .card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 18px;
+      align-items: stretch;
+    }
+    .price-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .price-card.featured {
+      border-color: var(--accent);
+      box-shadow: 0 10px 30px rgba(245, 158, 11, 0.14);
+    }
+    .price-tag {
+      display: inline-block;
+      align-self: flex-start;
+      background: rgba(245, 158, 11, 0.16);
+      color: var(--accent-dark);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+    .price-amount {
+      font-size: 34px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .price-amount span {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .price-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .privacy-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .footer-links {
+      display: flex;
+      gap: 18px;
+    }
+    .footer-links a { text-decoration: none; }
+    .footer-links a:hover { color: var(--text); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav">
+      <a class="brand" href="./">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>AmzPack</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#features">Features</a>
+        <a href="#pricing">Pricing</a>
+        <a href="privacy.html">Privacy</a>
+        <a href="terms.html">Terms &amp; Refunds</a>
+        <a href="mailto:wyj0915@gmail.com">Support</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container">
+        <div class="pill">100% Local Processing · 16 Amazon Marketplaces · Chrome Side Panel</div>
+        <h1>Download Full-Res Amazon Images, Videos &amp; A+ Content in One Click</h1>
+        <p class="hero-sub">
+          Built for Amazon sellers, designers, and product researchers. Grab original full-size photos, all color variations, standard MP4 videos, A+ graphics, review photos, and JSON/CSV product specs in a clean ZIP archive.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="#pricing">Install for Chrome (Coming Soon)</a>
+          <a class="btn btn-subtle" href="#features">Explore Features</a>
+        </div>
+        <p class="markets">
+          Supports Amazon US, UK, DE, JP, CA, FR, IT, ES, AU, MX, NL, SE, PL, SG, AE &amp; IN · UI in English, 中文, 日本語 &amp; Deutsch
+        </p>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <h2 class="section-title">Everything You Need From Any Listing</h2>
+        <p class="section-sub">No blurry 375px thumbnails, no broken HLS streams, and no manual renaming.</p>
+        <div class="grid">
+          <article class="card">
+            <h3>Full-Resolution Main Gallery</h3>
+            <p>Automatically strips Amazon CDN resize modifiers to fetch original full-size photos and converts WebP to Amazon-ready JPG or lossless PNG locally.</p>
+          </article>
+          <article class="card">
+            <h3>All Color &amp; Style Variations</h3>
+            <p>Extracts every color and style swatch gallery in full resolution and exports them cleanly flat inside <code>Variations/</code> with UTF-8 filenames.</p>
+          </article>
+          <article class="card">
+            <h3>A+ Content &amp; Brand Story</h3>
+            <p>Captures standard A+, Premium A+ carousels, Brand Story banners, lazy-loaded modules, and comparison graphics without duplicates.</p>
+          </article>
+          <article class="card">
+            <h3>Universal MP4 Video Export</h3>
+            <p>Converts Amazon gallery &amp; A+ HLS streams locally into standard 1-second interleaved MP4 files compatible with macOS QuickTime and Windows Media Player.</p>
+          </article>
+          <article class="card">
+            <h3>Listing Image Compliance Audit</h3>
+            <p>Audits hover-zoom resolution (≥1000px minimum, ≥1600px recommended) and pure-white border coverage on main &amp; variation hero images with CSV export.</p>
+          </article>
+          <article class="card">
+            <h3>Structured Product Info (JSON/CSV)</h3>
+            <p>Exports ASIN, Parent ASIN, brand, multi-currency price, rating, review count, breadcrumbs, bullets, and spec tables as UTF-8 BOM CSV ready for Excel.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing">
+      <div class="container">
+        <h2 class="section-title">Simple, Transparent Pricing</h2>
+        <p class="section-sub">Start free with unlimited Main gallery HD downloads. Upgrade once for all 16 marketplaces.</p>
+        <div class="pricing-grid">
+          <article class="price-card">
+            <h3>Free</h3>
+            <div class="price-amount">$0</div>
+            <ul class="price-list">
+              <li>Full-res Main gallery ZIP</li>
+              <li>WebP → JPG / PNG converter</li>
+              <li>Product Info JSON &amp; CSV</li>
+            </ul>
+          </article>
+          <article class="price-card">
+            <h3>Pro Monthly</h3>
+            <div class="price-amount">$7<span>/mo</span></div>
+            <ul class="price-list">
+              <li>All Variations, A+ &amp; Brand Story</li>
+              <li>MP4 Videos &amp; Review Photos</li>
+              <li>Compliance Audit &amp; CSV report</li>
+            </ul>
+          </article>
+          <article class="price-card featured">
+            <span class="price-tag">Best Value · Save 65%</span>
+            <h3>Pro Yearly</h3>
+            <div class="price-amount">$29<span>/yr</span></div>
+            <ul class="price-list">
+              <li>Everything in Pro Monthly</li>
+              <li>All 16 Amazon marketplaces</li>
+              <li>Priority email support</li>
+            </ul>
+          </article>
+          <article class="price-card">
+            <h3>Pro Lifetime</h3>
+            <div class="price-amount">$39<span> once</span></div>
+            <ul class="price-list">
+              <li>Early-bird one-time payment</li>
+              <li>All Pro features &amp; future updates</li>
+              <li>No recurring subscription</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="container">
+        <div class="privacy-box">
+          <div>
+            <h2 style="margin: 0 0 6px; font-size: 22px;">Privacy-First Architecture</h2>
+            <p style="margin: 0; color: var(--muted); max-width: 640px;">
+              All image processing, video remuxing, compliance checks, and ZIP creation run 100% locally in your browser. We never track your browsing history or upload Amazon page data.
+            </p>
+          </div>
+          <a class="btn btn-subtle" href="privacy.html">Read Privacy Policy</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>&copy; 2026 WYJ Labs · AmzPack. Not affiliated with Amazon.com, Inc.</div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="terms.html">Terms &amp; Refunds</a>
+        <a href="mailto:wyj0915@gmail.com">wyj0915@gmail.com</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
