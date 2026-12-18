@@ -206,6 +206,53 @@
     .steps li { margin-bottom: 8px; }
     .steps li:last-child { margin-bottom: 0; }
     .steps strong { color: var(--text); }
+    .claim-box {
+      margin: 0 0 24px;
+      padding: 20px 22px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .claim-box h2 {
+      margin: 0 0 6px;
+      font-size: 16px;
+    }
+    .claim-desc {
+      margin: 0 0 14px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .claim-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .claim-input {
+      flex: 1 1 240px;
+      min-width: 0;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font: 14px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    .claim-input:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .claim-feedback {
+      margin: 10px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .claim-feedback.is-error { color: var(--warn); }
+    .claim-feedback.is-ok { color: var(--ok); }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
     .footnote {
       font-size: 13px;
       color: var(--muted);
@@ -254,6 +301,26 @@
         </div>
       </div>
 
+      <div id="claimSection" class="claim-box" hidden>
+        <h2>Claim by Order Number / 凭订单号自助领取激活码</h2>
+        <p class="claim-desc">
+          Paid via Afdian (爱发电) or didn't see your key yet? Paste your order number below to retrieve your AmzPack Pro License Key immediately.
+        </p>
+        <form id="claimForm" class="claim-form">
+          <input
+            id="orderNoInput"
+            class="claim-input"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="e.g. 202612182359001234567890"
+            aria-label="Order Number"
+          >
+          <button id="claimBtn" type="submit" class="btn btn-primary">Claim Key / 领取</button>
+        </form>
+        <p id="claimFeedback" class="claim-feedback" role="status" aria-live="polite"></p>
+      </div>
+
       <div id="metaList" class="meta-list" hidden></div>
 
       <div id="stepsBox" class="steps">
@@ -286,8 +353,10 @@
 
   <script>
     (function () {
+      const CLAIM_API_URL = 'https://amzpack-license-proxy.wyjlabs.workers.dev/api/license/claim';
       const params = new URLSearchParams(window.location.search);
       const rawKey = (params.get('license_key') || params.get('key') || '').trim();
+      const presetOrderNo = (params.get('order_no') || params.get('out_trade_no') || '').trim();
       const status = (params.get('status') || '').trim().toLowerCase();
       const paymentId = (params.get('payment_id') || '').trim();
       const subscriptionId = (params.get('subscription_id') || '').trim();
@@ -299,9 +368,105 @@
       const keySection = document.getElementById('keySection');
       const licenseKeyText = document.getElementById('licenseKeyText');
       const copyKeyBtn = document.getElementById('copyKeyBtn');
+      const claimSection = document.getElementById('claimSection');
+      const claimForm = document.getElementById('claimForm');
+      const orderNoInput = document.getElementById('orderNoInput');
+      const claimBtn = document.getElementById('claimBtn');
+      const claimFeedback = document.getElementById('claimFeedback');
       const metaList = document.getElementById('metaList');
       const stepsBox = document.getElementById('stepsBox');
       const retryActions = document.getElementById('retryActions');
+
+      let currentDisplayedKey = '';
+
+      function showLicenseKey(displayKey, extraMeta = []) {
+        currentDisplayedKey = displayKey;
+        licenseKeyText.textContent = displayKey;
+        keySection.hidden = false;
+        claimSection.hidden = true;
+        statusPill.textContent = 'License Ready';
+        statusPill.classList.remove('warn');
+
+        if (extraMeta.length > 0) {
+          metaList.textContent = '';
+          for (const [label, val] of extraMeta) {
+            const span = document.createElement('span');
+            span.append(label + ': ');
+            const strong = document.createElement('strong');
+            strong.textContent = val;
+            span.appendChild(strong);
+            metaList.appendChild(span);
+          }
+          metaList.hidden = false;
+        }
+      }
+
+      copyKeyBtn.addEventListener('click', async () => {
+        if (!currentDisplayedKey) return;
+        try {
+          await navigator.clipboard.writeText(currentDisplayedKey);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = currentDisplayedKey;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        copyKeyBtn.textContent = 'Copied!';
+        copyKeyBtn.classList.remove('btn-primary');
+        copyKeyBtn.classList.add('btn-ok');
+        setTimeout(() => {
+          copyKeyBtn.textContent = 'Copy License Key';
+          copyKeyBtn.classList.remove('btn-ok');
+          copyKeyBtn.classList.add('btn-primary');
+        }, 2200);
+      });
+
+      async function claimOrder(orderNo) {
+        const clean = String(orderNo || '').trim();
+        if (!clean || clean.length < 8) {
+          claimFeedback.textContent = 'Please enter a valid order number (at least 8 characters). / 请输入有效的订单号。';
+          claimFeedback.className = 'claim-feedback is-error';
+          return;
+        }
+        claimBtn.disabled = true;
+        claimFeedback.textContent = 'Verifying order… / 正在查询订单…';
+        claimFeedback.className = 'claim-feedback';
+        try {
+          const res = await fetch(CLAIM_API_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ order_no: clean })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok || !data.license_key) {
+            claimFeedback.textContent = data.error || 'Order not found yet. Please double-check your order number or retry shortly.';
+            claimFeedback.className = 'claim-feedback is-error';
+            return;
+          }
+          const extras = [['Order', data.order_no || clean]];
+          if (data.plan) extras.push(['Plan', data.plan]);
+          extras.push(['Expires', data.expires_at ? data.expires_at.slice(0, 10) : 'Never (Lifetime)']);
+          if (data.activation_limit) extras.push(['Devices', `Up to ${data.activation_limit}`]);
+          showLicenseKey(data.license_key, extras);
+          pageTitle.textContent = 'Your AmzPack Pro License Key is Ready!';
+          pageLead.textContent =
+            'Copy your license key below and paste it inside the AmzPack Chrome Side Panel to unlock Pro.';
+        } catch {
+          claimFeedback.textContent = 'Network error. Please check your connection and try again.';
+          claimFeedback.className = 'claim-feedback is-error';
+        } finally {
+          claimBtn.disabled = false;
+        }
+      }
+
+      claimForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        claimOrder(orderNoInput.value);
+      });
 
       const isFailed = ['failed', 'cancelled', 'canceled', 'expired', 'void'].includes(status);
 
@@ -315,41 +480,23 @@
         retryActions.hidden = false;
       } else if (rawKey) {
         const displayKey = rawKey.split(',').map((s) => s.trim()).filter(Boolean).join('\n');
-        licenseKeyText.textContent = displayKey;
-        keySection.hidden = false;
-
-        copyKeyBtn.addEventListener('click', async () => {
-          try {
-            await navigator.clipboard.writeText(displayKey);
-          } catch {
-            const ta = document.createElement('textarea');
-            ta.value = displayKey;
-            ta.style.position = 'fixed';
-            ta.style.opacity = '0';
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            ta.remove();
-          }
-          copyKeyBtn.textContent = 'Copied!';
-          copyKeyBtn.classList.remove('btn-primary');
-          copyKeyBtn.classList.add('btn-ok');
-          setTimeout(() => {
-            copyKeyBtn.textContent = 'Copy License Key';
-            copyKeyBtn.classList.remove('btn-ok');
-            copyKeyBtn.classList.add('btn-primary');
-          }, 2200);
-        });
+        showLicenseKey(displayKey);
       } else if (paymentId || subscriptionId || status === 'succeeded' || status === 'active') {
         statusPill.textContent = 'Payment Confirmed';
         pageTitle.textContent = 'Thank you for upgrading to AmzPack Pro!';
         pageLead.textContent =
-          'Your order is confirmed. Your License Key has been sent to your checkout email by Dodo Payments (check Spam/Promotions if not visible within 1 minute).';
+          'Your order is confirmed. Check your receipt email for your License Key, or enter your order number below to claim it directly.';
+        claimSection.hidden = false;
       } else {
         statusPill.textContent = 'AmzPack Pro Activation';
-        pageTitle.textContent = 'Activate Your AmzPack Pro License';
+        pageTitle.textContent = 'Claim & Activate Your AmzPack Pro License';
         pageLead.textContent =
-          'After completing checkout, your license key will appear right here and in your receipt email from Dodo Payments.';
+          'Enter your order number below to retrieve your license key, or paste your key directly inside the AmzPack Chrome Side Panel.';
+        claimSection.hidden = false;
+        if (presetOrderNo) {
+          orderNoInput.value = presetOrderNo;
+          claimOrder(presetOrderNo);
+        }
       }
 
       const metaItems = [];
